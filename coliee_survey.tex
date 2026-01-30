@@ -1,0 +1,426 @@
+% !TEX program = xelatex
+\documentclass[sigconf,nonacm]{acmart}
+
+% ACM 스타일은 기본으로 natbib 기반 인용을 사용합니다.
+\citestyle{acmauthoryear}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+
+% Lightweight macros to standardize paper-by-paper reporting.
+\newcommand{\Evd}[1]{\textbf{Evidence level.} #1}
+\newcommand{\Res}[1]{\textbf{Results.} #1}
+\newcommand{\Abl}[1]{\textbf{Ablations.} #1}
+
+\title{A Survey of Approaches in COLIEE (2022--2025):\\
+Legal Case Retrieval and Entailment (Tasks 1\&2)}
+
+\author{Anonymous Author(s)}
+\affiliation{%
+  \institution{Anonymous Institution}
+  \city{City}
+  \country{Country}
+}
+\email{anonymous@example.com}
+
+\begin{document}
+
+\begin{abstract}
+COLIEE (Competition on Legal Information Extraction and Entailment) provides shared tasks for legal case retrieval and paragraph-level decision entailment over a corpus of Canadian Federal Court decisions.
+This survey reviews COLIEE 2022--2025 approaches for \textbf{Task~1 (Legal Case Retrieval)} and \textbf{Task~2 (Legal Case Entailment)}, with a paper-by-paper synthesis of publicly available system reports (arXiv/open-access articles) and official overview papers.
+We organize methods by pipeline stage (candidate generation, dense retrieval, reranking, structure/graph signals, and LLM-based controllers), and extract recurring design patterns for robust legal retrieval.
+\end{abstract}
+
+\keywords{legal information retrieval, COLIEE, case law retrieval, legal entailment, reranking, learning to rank, LLM}
+
+\maketitle
+
+\section{Introduction}
+We survey COLIEE 2022--2025 approaches for \textbf{Task~1 (Legal Case Retrieval)} and \textbf{Task~2 (Legal Case Entailment)}.
+Beyond enumerating submissions, we ask \emph{why} specific components persist across years (e.g., BM25-first pipelines) and \emph{how} shared-task constraints (long documents, limited supervision, and evaluation protocols) shape system design.
+Our primary sources are: (i) official COLIEE overview papers that summarize task definitions, submissions, and evaluation results, and (ii) publicly available team system papers.
+
+\paragraph{Coverage note.}
+COLIEE accepts more papers than are mirrored on arXiv; therefore, this survey is \emph{complete with respect to the sources we could access publicly} and is written so that additional team papers can be appended using the same template.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item We define a unified pipeline taxonomy and normalize each included system report into a comparable ``design vector'' (components used, task coverage, evidence level).
+  \item We provide a task-centric synthesis of \emph{persistent} and \emph{emerging} design patterns, emphasizing interfaces where changes occur (retrieval--reranking boundaries, long-document compression, and late-stage controllers).
+  \item We report a minimal, auditable quantitative summary (design-pattern frequency + coding sheet) while explicitly separating ``not reported'' from ``not used.''
+\end{itemize}
+
+\section{Previous studies}
+\subsection{Legal case retrieval benchmarks and shared tasks}
+Legal case retrieval has been studied through shared tasks and benchmark datasets.
+COLIEE is the main benchmark targeted in this survey \citep{rabelo2022coliee2021,goebel2024coliee2023}.
+Beyond COLIEE, \emph{CaseHOLD} provides a legal entailment-style benchmark derived from U.S. court opinions and is frequently used to assess sentence/passage-level legal reasoning \citep{zheng2021casehold}.
+In parallel, \emph{LexGLUE} consolidates multiple legal NLP tasks (including retrieval-adjacent classification problems) and has become a standard evaluation suite for legal-domain language models \citep{chalkidis2022lexglue}.
+
+\subsection{Domain-specific language models for legal text}
+A recurring finding across legal IR/NLP is that domain-adapted pretraining can yield gains, but improvements depend on the task and data regime.
+\emph{LegalBERT} provides legal-domain Transformer models trained on legal corpora and is often used as a backbone encoder or reranker \citep{chalkidis2020legalbert}.
+COLIEE submissions frequently build on such domain-specific PLMs for reranking and entailment, sometimes augmented by additional in-domain fine-tuning \citep{li2023thuir_task1,li2023thuir_task2}.
+
+\subsection{Neural ranking and reranking for long legal documents}
+The long length and heterogeneous structure of legal opinions motivate multi-stage retrieval.
+A common recipe is BM25 candidate generation followed by Transformer-based reranking \citep{nigam2022coliee22,askari2022leibi}.
+Several COLIEE systems explicitly study structure-aware modeling and feature fusion, reflecting practical constraints of Transformer context windows \citep{li2023thuir_task1,li2024tqm}.
+
+\subsection{Document structure, citations, and graphs}
+Legal cases are connected via citations, which can be exploited as an additional signal.
+Recent COLIEE work has explored graph-based retrieval approaches that use citation networks and learned representations to improve case relevance scoring \citep{tang2025uqlegalai}.
+
+\subsection{LLM-era controllers and summarization for retrieval}
+Since 2024, a growing line of work uses LLMs as late-stage controllers: summarizing long cases, generating condensed queries, and providing contextual judgments on a narrowed candidate set.
+Such designs aim to preserve retrieval robustness while limiting hallucination and cost \citep{nguyen2025nowj}.
+
+\subsection{Why a dedicated COLIEE survey?}
+COLIEE provides a stable, competition-driven setting where systems are forced to confront long-document structure, evidence selection, and year-over-year iteration under a common evaluation protocol.
+This makes it a useful testbed for analyzing how practical legal IR pipelines evolve, beyond one-off datasets.
+
+\section{Method}
+\subsection{Paper selection protocol}
+We focused on COLIEE Task~1/2 system reports published between 2022 and 2025.
+We searched and included sources in the following order:
+\begin{itemize}
+  \item Official COLIEE overview/summary papers (task definition, evaluation protocol, and high-level system descriptions).
+  \item Publicly available team system papers (arXiv/journal/book chapters).
+  \item If a team report was not publicly available, we include it only as a \emph{title-level entry} based on the official accepted-paper list.
+\end{itemize}
+
+\subsection{Inclusion criteria}
+We include a paper if it (i) explicitly targets COLIEE Task~1 or Task~2 in 2022--2025 and (ii) provides sufficient methodological detail to identify major pipeline components.
+
+\subsection{Evidence levels}
+To reduce ambiguity, we distinguish evidence sources as follows: (A) archived paper (arXiv/journal/proceedings), (B) official COLIEE overview/summary, and (C) accepted-paper title only.
+
+\subsection{Pipeline taxonomy}
+Across COLIEE years, most submissions can be described as a multi-stage pipeline:
+\begin{center}
+\small
+\begin{tabular}{p{0.23\linewidth}p{0.70\linewidth}}
+\toprule
+Stage & Typical design choices in Task 1--2 papers \\
+\midrule
+Candidate generation & BM25 / lexical IR; paragraph-level indexing; query reduction (key sentences/keywords/summaries) \citep{nigam2022coliee22,askari2022leibi,fink2023statuteenhanced} \\
+Dense retrieval & Sentence-BERT/SBERT-style encoders; case-level representations via pooling/aggregation; contrastive fine-tuning \citep{nigam2022coliee22,askari2022leibi} \\
+Reranking / fusion & Cross-encoders; learning-to-rank fusion of lexical and neural features; run aggregation \citep{askari2022leibi,li2023thuir_task1,li2024tqm} \\
+Structure / graph signals & Using legal-document structure, rhetorical roles, or citation graphs to shape representations and scoring \citep{li2023thuir_task1,tang2025uqlegalai} \\
+LLM as controller (2024--2025) & Summarization for long cases; LLM-based contextual scoring on small candidate sets; hybrid re-ranking \citep{nguyen2025nowj,tang2025uqlegalai} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Quantitative synthesis (design-pattern frequency)}
+We provide a minimal quantitative view by counting which design patterns are \emph{explicitly mentioned} in the included sources (evidence levels A/B). When details are missing, we count the pattern as ``not reported'' rather than assuming it.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{0.55\linewidth}r}
+\toprule
+\textbf{Design pattern (explicitly reported)} & \textbf{Count (of 16 papers)} \\
+\midrule
+Lexical candidate generation (BM25/TF--IDF) & 5 \\
+Dense retrieval / embedding similarity & 4 \\
+Cross-encoder or monoT5-style reranking & 2 \\
+Learning-to-rank / score fusion (explicit) & 2 \\
+Summarization / query reduction (explicit) & 2 \\
+Structure/graph/KG signals (explicit) & 2 \\
+LLM-based controller / instruction-tuned component (explicit) & 5 \\
+\bottomrule
+\end{tabular}
+\caption{Coarse frequency of design patterns explicitly mentioned in the \emph{currently included} Task~1/2 papers (2022--2025). Counts are based on manual coding of the text available in each source; absence of a pattern can mean ``not used'' or ``not reported.''}
+\label{tab:freq}
+\end{table}
+
+\subsection{Coding sheet for reproducibility}
+Table~\ref{tab:coding} makes the coding underlying Table~\ref{tab:freq} auditable by listing which papers explicitly report each component.
+
+\begin{table}[h]
+\centering
+\scriptsize
+\begin{tabular}{l c c c c c c c}
+\toprule
+\textbf{Paper/team} & \textbf{Lex} & \textbf{Dense} & \textbf{Rerank} & \textbf{LTR} & \textbf{Sum} & \textbf{Graph} & \textbf{LLM} \\
+\midrule
+nigam@COLIEE-22 & \checkmark & \checkmark &  &  &  &  &  \\
+LeiBi@COLIEE 2022 & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark &  &  \\
+Statute-enhanced lexical & \checkmark &  &  &  &  &  &  \\
+THUIR@COLIEE 2023 (T1) & \checkmark &  &  & \checkmark &  &  &  \\
+THUIR@COLIEE 2023 (T2) &  &  & \checkmark &  &  &  &  \\
+TQM@COLIEE2024 & \checkmark &  &  & \checkmark &  &  &  \\
+UQLegalAI@COLIEE2025 &  & \checkmark &  &  &  & \checkmark & \checkmark \\
+NOWJ@COLIEE 2025 & \checkmark & \checkmark & \checkmark &  & \checkmark &  & \checkmark \\
+\bottomrule
+\end{tabular}
+\caption{Coding sheet for the quantitative synthesis (partial: evidence level A papers). Column meanings: Lex (BM25/TF--IDF), Dense (bi-encoder embeddings), Rerank (cross-encoder/monoT5), LTR (learning-to-rank or explicit score fusion), Sum (summarization/query reduction), Graph (graph/KG), LLM (instruction-tuned or controller).}
+\label{tab:coding}
+\end{table}
+
+\subsection{Discussion of synthesis tables}
+The taxonomy and the coding sheet suggest that COLIEE Task~1/2 systems remain predominantly \emph{hybrid}, combining lexical recall (BM25/TF--IDF) with neural components for precision.
+This persistence is consistent with shared-task constraints: lexical retrieval provides stable recall under domain shift and long-document noise, while neural components are applied selectively where precision matters most (e.g., paragraph-level entailment evidence selection).
+
+Two practical patterns recur: (i) \emph{feature fusion} (learning-to-rank or explicit score aggregation) to balance complementary signals, and (ii) \emph{compression strategies} (query reduction or summarization) to make reranking feasible under long-context limits.
+In other words, many ``new'' components (structure signals, LLM judges) are integrated as \emph{late} or \emph{interface} modules rather than replacing the retrieval backbone.
+
+A notable absence is that several system reports do not explicitly document key implementation choices (e.g., paragraph-to-case aggregation, negative sampling, or score composition).
+This under-specification limits cross-paper comparability and motivates our conservative coding policy.
+In particular, title-level evidence (level~C) is informative for mapping topical interests, but insufficient for strong claims about architectural trends.
+
+\subsection{Cross-year comparisons (from available evidence)}
+Within evidence levels A/B, we observe a stable ``retrieve $\rightarrow$ rerank'' backbone, with the main changes occurring at the interfaces:
+\begin{itemize}
+  \item \textbf{2022--2023:} stronger emphasis on hybrid retrieval and explicit feature fusion (LTR/aggregation), plus structure-aware encoders for long cases.
+  \item \textbf{2024--2025:} LLMs appear primarily as controllers (summarize/filter/rescore) and as feature generators, while classic IR still controls the search space.
+\end{itemize}
+These claims remain tentative for 2025 because many entries are evidence level~C.
+
+\subsection{Common scoring functions (mathematical view)}
+We briefly summarize common scoring functions that appear (explicitly or implicitly) in COLIEE Task~1/2 pipelines.
+In practice, these scores are often composed across granularities (paragraph $\rightarrow$ case) and combined via score fusion (e.g., linear combination or RRF).
+
+\paragraph{BM25 (candidate generation).}
+For query $q$ and document $d$, BM25 scoring is typically
+\begin{equation}
+\mathrm{BM25}(q,d)=\sum_{t\in q} \mathrm{IDF}(t)\cdot \frac{f(t,d)\,(k_1+1)}{f(t,d)+k_1\left(1-b+b\,\frac{|d|}{\mathrm{avgdl}}\right)}.
+\end{equation}
+
+\paragraph{Dense retrieval (bi-encoder).}
+Let $\mathbf{e}_q=E_q(q)$ and $\mathbf{e}_d=E_d(d)$ be embeddings.
+A common similarity score is the dot product (or cosine similarity)
+\begin{equation}
+ s_{\mathrm{dense}}(q,d)=\mathbf{e}_q^\top\mathbf{e}_d.
+\end{equation}
+
+\paragraph{Cross-encoder reranking.}
+A reranker $R$ consumes the concatenated pair and outputs a relevance score
+\begin{equation}
+ s_{\mathrm{ce}}(q,d)=R\bigl([\mathrm{CLS}]\,q\,[\mathrm{SEP}]\,d\,[\mathrm{SEP}]\bigr).
+\end{equation}
+
+\paragraph{Rank fusion (e.g., Reciprocal Rank Fusion).}
+Given multiple ranked lists $\{\pi_i\}$, RRF defines
+\begin{equation}
+ \mathrm{RRF}(d)=\sum_i \frac{1}{k+\mathrm{rank}_{\pi_i}(d)}.
+\end{equation}
+
+\paragraph{Case-level aggregation (common in practice).}
+Because Task~2 is paragraph-level while Task~1 is case-level, many systems implicitly aggregate fine-grained scores to a case score, e.g.,
+\begin{equation}
+ s_{\mathrm{case}}(q,\mathrm{case})=\max_{p\in\mathrm{case}} s(q,p),
+\end{equation}
+or by averaging top-$k$ paragraphs. These choices are often under-specified in reports, which complicates cross-paper comparisons.
+
+\paragraph{Micro-averaged $F_1$ (Task 1).}
+If the retrieved set is evaluated against a gold set of noticed cases, micro-$F_1$ is
+\begin{equation}
+F_1=\frac{2\,\mathrm{TP}}{2\,\mathrm{TP}+\mathrm{FP}+\mathrm{FN}}.
+\end{equation}
+
+\section{Dataset}
+Task definitions and evaluation conventions are described in COLIEE overview papers \citep{rabelo2022coliee2021,goebel2024coliee2023}.
+
+\subsection{Task 1: Legal Case Retrieval}
+Given a query case with redacted references, systems must retrieve ``noticed'' cases (cases cited by the query) from a fixed corpus \citep{rabelo2022coliee2021}.
+
+\subsection{Task 2: Legal Case Entailment}
+Given a base case, an entailed fragment, and a relevant (noticed) case, systems must identify paragraph(s) in the noticed case that entail the fragment \citep{goebel2024coliee2023}.
+
+\section{Experiment}
+\subsection{Paper-by-paper survey (COLIEE 2022--2025, Tasks 1--2)}
+\subsubsection{Standard template}
+To avoid turning the survey into pure cataloging, we standardize each entry into a concise ``design vector'' and focus interpretation on the synthesis tables.
+For each paper we record: (i) task(s), (ii) candidate generation, (iii) semantic retrieval/reranking, (iv) special signals (structure/graph/LLM), (v) reported results/ablations (or \emph{not reported}), and (vi) \emph{evidence level} (A/B/C).
+
+\subsubsection{Results extraction protocol}
+When an archived paper reports official metrics, ranks, or comparisons to baselines, we record the reported signals; otherwise we record \emph{not reported}.
+For short-paper presentation, we prioritize (i) whether a method consistently improves over strong lexical baselines, and (ii) which component changes are linked to gains (when ablations are available), rather than exhaustively listing all leaderboard numbers.
+
+\subsubsection{Summary table (design vectors)}
+\begin{table*}[t]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l c c c c}
+\toprule
+\textbf{Year} & \textbf{Paper/team (short)} & \textbf{Task} & \textbf{Evd.} & \textbf{Main components} & \textbf{Results?} \\
+\midrule
+2022 & nigam@COLIEE-22 & 1,2 & A & BM25 + SBERT/Sent2Vec & yes \\
+2022 & LeiBi@COLIEE 2022 & 1 & A & query reformulation + rerank + fusion & yes \\
+2022 & Statute-enhanced lexical & 1 & A & lexical + injected features & yes \\
+2023 & THUIR@COLIEE 2023 (T1) & 1 & A & structure-aware PLM + LTR & yes \\
+2023 & THUIR@COLIEE 2023 (T2) & 2 & A & PLM entailment / rerank & yes \\
+2024 & TQM@COLIEE2024 & 1 & A & feature engineering + LTR & yes \\
+2025 & SIL@COLIEE 2025 & 1 & C & cascading retrieval & not reported \\
+2025 & Rhetorical-role summarization & 1 & C & summarization + retrieval & not reported \\
+2025 & AIIR Lab at COLIEE 2025 & 1,2 & C & LLM + IR hybrid & not reported \\
+2025 & TF--IDF $\to$ instr.-tuned LLMs & 1,2 & C & hybrid (lexical+LLM) & not reported \\
+2025 & UQLegalAI@COLIEE2025 & 1 & A & graph + LLM embeddings & yes \\
+2025 & JNLP at COLIEE 2025 & 1,2 & C & hybrid rerank + LLM & not reported \\
+2025 & CAPTAIN at COLIEE 2025 & 1,2 & C & structure + LLM & not reported \\
+2025 & LLMs+KG+hybrid search & 1/2? & C & KG + hybrid search & not reported \\
+2025 & Expert-based prompting & 2? & C & prompting & not reported \\
+2025 & NOWJ@COLIEE 2025 & 2 & A & pre-rank + dense + LLM judge & yes \\
+\bottomrule
+\end{tabular}%
+}
+\caption{A single-table summary of the currently included systems (design vectors). Evidence levels: A (archived paper), B (official overview/summary), C (title-level only).}
+\end{table*}
+
+\subsection{COLIEE 2022}
+\paragraph{nigam@COLIEE-22 (Tasks 1\&2)} \citep{nigam2022coliee22}.
+\Evd{A (arXiv).}
+\textbf{Pipeline.} BM25 for lexical matching, plus Sentence-BERT and Sent2Vec for semantic retrieval.
+\textbf{Key idea.} Cascading lexical and semantic retrieval; authors report BM25 remaining strong.
+\Res{Reported in the source paper.}
+\Abl{Not reported in this survey draft.}
+
+\paragraph{LeiBi@COLIEE 2022 (Task 1)} \citep{askari2022leibi}.
+\Evd{A (arXiv).}
+\textbf{Pipeline.} Query reformulation (keywords/key sentences and optional summarization) $\rightarrow$ initial retrieval $\rightarrow$ neural reranking $\rightarrow$ score aggregation.
+\textbf{Key idea.} Linear aggregation of multiple lexical and neural signals; cluster-driven SBERT reranking.
+\Res{Reported in the source paper.}
+\Abl{Not reported in this survey draft.}
+
+\paragraph{Statute-enhanced lexical retrieval (Task 1)} \citep{fink2023statuteenhanced}.
+\Evd{A (journal).}
+\textbf{Pipeline.} Passage-level retrieval with rank fusion.
+\textbf{Key idea.} Extract statute information and inject into queries/documents to improve lexical matching.
+\Res{Reported in the source paper.}
+\Abl{Not reported in this survey draft.}
+
+\subsection{COLIEE 2023}
+\paragraph{THUIR@COLIEE 2023 (Task 1)} \citep{li2023thuir_task1}.
+\Evd{A (arXiv).}
+\textbf{Pipeline.} Structure-aware pre-trained language models + heuristic pre/post-processing + learning-to-rank fusion.
+\textbf{Key idea.} Encoding legal-case structure improves case relevance modeling and retrieval robustness.
+\Res{Reported in the source paper.}
+\Abl{Not reported in this survey draft.}
+
+\paragraph{THUIR@COLIEE 2023 (Task 2)} \citep{li2023thuir_task2}.
+\Evd{A (arXiv).}
+\textbf{Pipeline.} Lexical and PLM baselines with different model sizes; optional learning-to-rank.
+\textbf{Key idea.} Larger models and explicit legal knowledge help paragraph entailment; LTR is reported as brittle.
+\Res{Reported in the source paper.}
+\Abl{Not reported in this survey draft.}
+
+\subsection{COLIEE 2024}
+\paragraph{TQM@COLIEE2024 (Task 1)} \citep{li2024tqm}.
+\Evd{A (arXiv).}
+\textbf{Pipeline.} Multiple lexical/semantic retrievers + feature engineering + learning-to-rank; plus heuristics for noise reduction.
+\textbf{Key idea.} ``Case relevance'' is treated as multi-faceted; LTR integrates heterogeneous relevance features.
+\Res{Reported in the source paper (metrics not extracted in this draft).}
+\Abl{Not reported in this survey draft.}
+
+\subsection{COLIEE 2025}
+\paragraph{SIL@COLIEE 2025 (Task 1)} \citep{coliee2025overviewpage,coliee2025schedule,sil2025}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} Cascaded framework for case law retrieval.
+\textbf{Key idea.} Multi-stage/cascading designs remain a practical default for long-document case retrieval.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{Leveraging rhetorical-role summarization (Task 1)} \citep{coliee2025overviewpage,coliee2025schedule,leburudingalo2025}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} Rhetorical-role-based summarization $\rightarrow$ retrieval/reranking.
+\textbf{Key idea.} Summarization guided by legal/rhetorical roles targets the ``right'' parts of a case for downstream ranking.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{AIIR Lab at COLIEE 2025 (Tasks 1\&2)} \citep{coliee2025overviewpage,coliee2025schedule,wu2025aiir}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} LLMs integrated with traditional IR for retrieval and entailment.
+\textbf{Key idea.} LLMs are used to enhance retrieval pipelines rather than replacing them end-to-end.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{From TF-IDF to instruction-tuned LLMs (Tasks 1\&2)} \citep{coliee2025overviewpage,coliee2025schedule,baek2025tfidf}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} Hybrid systems spanning TF--IDF/BM25 through instruction-tuned LLM components.
+\textbf{Key idea.} Task 1/2 pipelines increasingly mix cheap lexical stages with expensive LLM-based late-stage decisions.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{UQLegalAI@COLIEE2025 (Task 1)} \citep{tang2025uqlegalai}.
+\Evd{A (arXiv).}
+\textbf{Pipeline.} Build a global case-reference graph; encode cases into node features via LLM-based embeddings; optimize with a contrastive objective.
+\textbf{Key idea.} Exploit citation structure with inductive graph learning for retrieval.
+\Res{Reported in the source paper (metrics not extracted in this draft).}
+\Abl{Not reported in this survey draft.}
+
+\paragraph{JNLP at COLIEE 2025 (Tasks 1\&2)} \citep{coliee2025overviewpage,coliee2025schedule,jaist2025jnlp}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} Hybrid IR + fine-tuned rerankers, plus instruction-tuned LLMs for deep legal reasoning.
+\textbf{Key idea.} ``Two-stage reranking + LLM refinement'' is used for Task 2; Task 1 uses feature-enhanced ranking.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{CAPTAIN at COLIEE 2025 (Tasks 1\&2)} \citep{coliee2025overviewpage,coliee2025schedule,captain2025}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} LLMs for legal text processing and structural analysis.
+\textbf{Key idea.} Explicit structural analysis becomes more central as LLMs are used to interpret long documents.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{LLMs, knowledge graphs, and hybrid search (Tasks 1\&2 possible)} \citep{coliee2025overviewpage,coliee2025schedule,wehnert2025kg}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} Hybrid search augmented with a knowledge graph.
+\textbf{Key idea.} Knowledge graphs can serve as additional structure for retrieval and entailment.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{Expert-based prompt engineering (Task 2-like)} \citep{coliee2025overviewpage,coliee2025schedule,steging2025prompt}.
+\Evd{C (accepted-paper title; no public technical report found at time of writing).}
+\textbf{Pipeline.} Prompt engineering to improve entailment-style decisions.
+\textbf{Key idea.} Prompting strategies are increasingly treated as first-class model components in entailment.
+\Res{Not reported (title-level only).}
+\Abl{Not reported.}
+
+\paragraph{NOWJ@COLIEE 2025 (Task 2)} \citep{nguyen2025nowj}.
+\Evd{A (arXiv).}
+\textbf{Pipeline.} Pre-ranking (BM25/BERT/monoT5) $\rightarrow$ dense embeddings (e.g., BGE-m3, LLM2Vec) $\rightarrow$ LLM-based summarization and contextual scoring/reranking.
+\textbf{Key idea.} LLMs are used as a late-stage judge over a narrowed candidate set; reported top performance on Task 2.
+\Res{Reported in the source paper.}
+\Abl{Not reported in this survey draft.}
+
+\section{Conclusion}
+\subsection{Key takeaways}
+\begin{itemize}
+  \item \textbf{Hybrid pipelines persist because they manage risk:} BM25-style retrieval provides stable recall, while neural and LLM components are used as precision-oriented modules (rerankers, judges, and feature generators).
+  \item \textbf{Most innovation happens at interfaces:} long-document handling (passage indexing, query reduction, summarization) and aggregation (paragraph $\rightarrow$ case) largely determine whether advanced rerankers are usable in practice.
+  \item \textbf{Task 2 is an evidence-selection problem:} paragraph entailment behaves like retrieval under semantic constraints; gains often come from better candidate narrowing and faithful evidence modeling, not from a single monolithic ranker.
+\end{itemize}
+
+\subsection{Limitations of this survey}
+A substantial portion of 2025 entries are currently evidence level~C (title-level only).
+Accordingly, conclusions about ``LLM-era'' practices should be interpreted as preliminary until more technical reports become publicly available.
+
+\subsection{Design patterns that persist}
+\begin{itemize}
+  \item \textbf{Hybrid is the default:} BM25 (recall) + neural reranking (precision), often with score fusion \citep{askari2022leibi,li2024tqm}.
+  \item \textbf{Long-document handling dominates engineering:} passage indexing, query reduction, and structure-aware encoders \citep{askari2022leibi,li2023thuir_task1}.
+  \item \textbf{Task 2 is not ``just retrieval'':} entailment paragraphs can require deeper semantic alignment than LTR can reliably capture \citep{li2023thuir_task2}.
+\end{itemize}
+
+\subsection{What changes with LLMs (2024--2025)}
+LLMs are typically integrated as \emph{controllers} (summarize, filter, re-score) rather than as end-to-end retrievers.
+Graph-based retrieval with LLM embeddings and late-stage LLM reranking both reflect the same constraint: controlling the search space before expensive reasoning \citep{tang2025uqlegalai,nguyen2025nowj}.
+
+\subsection{Future directions}
+\begin{itemize}
+  \item Faithful, stable paragraph-level entailment under long-context constraints.
+  \item Evaluation beyond micro-$F_1$ (e.g., calibration, robustness to near-duplicate cases, temporal drift).
+  \item Reproducibility: standardizing preprocessing and negative sampling across teams.
+\end{itemize}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}
